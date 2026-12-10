@@ -15,25 +15,29 @@ export const getCurrentSession = cache(async () => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { supabase, user: null, profile: null };
+  if (!user) return { supabase, user: null, profile: null, profileErrors: [] as string[] };
 
-  let { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
-    .eq("id", user.id)
-    .maybeSingle<Profile>();
-
-  if (!profile) {
-    // マイグレーション適用前に作られたユーザーなど。団員として自動作成する
-    const { error } = await supabase.rpc("ensure_my_profile");
-    if (error) console.error("ensure_my_profile failed:", error.message);
-    ({ data: profile } = await supabase
+  const errors: string[] = [];
+  const load = async () => {
+    const { data, error } = await supabase
       .from("profiles")
       .select(PROFILE_COLUMNS)
       .eq("id", user.id)
-      .maybeSingle<Profile>());
+      .maybeSingle<Profile>();
+    if (error) errors.push(`profiles の読み込み: ${error.message}${error.code ? ` [${error.code}]` : ""}`);
+    return data;
+  };
+
+  let profile = await load();
+  if (!profile) {
+    // マイグレーション適用前に作られたユーザーなど。団員として自動作成する
+    const { error } = await supabase.rpc("ensure_my_profile");
+    if (error) errors.push(`ensure_my_profile: ${error.message}${error.code ? ` [${error.code}]` : ""}`);
+    profile = await load();
+    if (!profile && errors.length === 0) errors.push("profiles に行がなく、自動作成もされませんでした");
   }
-  return { supabase, user, profile: profile ?? null };
+  if (!profile) console.error("profile not available:", errors.join(" / "));
+  return { supabase, user, profile: profile ?? null, profileErrors: profile ? [] : errors };
 });
 
 export async function getCurrentMember() {

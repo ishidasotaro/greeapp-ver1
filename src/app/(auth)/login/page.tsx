@@ -24,6 +24,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-1">
             データベースの設定(マイグレーションの適用)が済んでいない可能性があります。管理者に連絡してください。
           </p>
+          <details className="mt-2" open>
+            <summary className="cursor-pointer text-xs">詳細(管理者向け)</summary>
+            <ul className="mt-1 list-disc pl-5 text-xs break-all">
+              <li>接続先: {process.env.NEXT_PUBLIC_SUPABASE_URL}</li>
+              <li>ユーザーID: {session.user?.id}</li>
+              {session.profileErrors.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          </details>
           <form action="/auth/signout" method="post" className="mt-2">
             <button type="submit" className="link">別のアカウントでログインする</button>
           </form>
