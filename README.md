@@ -89,7 +89,9 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<URL>/api/cron/notification
 ## うまくいかないとき
 
 - **ログインしてもログイン画面に戻る / 「団員情報が見つかりません」と出る**
-  Auth のユーザーに対応する `profiles` 行がありません。`supabase/migrations/` の SQL がすべて適用されているか確認してください。
+  画面の「詳細」に `permission denied for table ...` と出る場合は、テーブルの権限(GRANT)がありません。
+  `20261211000000_grants.sql` を実行してください。
+  それ以外の場合は、Auth のユーザーに対応する `profiles` 行がありません。`supabase/migrations/` の SQL がすべて適用されているか確認してください。
   `20261210000000_ensure_profile.sql` を適用すると、既存ユーザーの行が補われます。確認用 SQL:
   ```sql
   select u.email, p.id is not null as has_profile, p.role
