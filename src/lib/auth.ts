@@ -3,26 +3,51 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import type { Profile, Role } from "./types";
 
-/** ログイン中の団員を取得(リクエスト内でキャッシュ) */
-export const getCurrentMember = cache(async () => {
+const PROFILE_COLUMNS = "id, name, name_kana, part_id, role, status, joined_on";
+
+/**
+ * ログイン中の団員を取得(リクエスト内でキャッシュ)
+ *  - 未ログイン: user = null
+ *  - ログイン済みだが profiles が無く作成もできない: profile = null
+ */
+export const getCurrentSession = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
-  const { data: profile } = await supabase
+  if (!user) return { supabase, user: null, profile: null };
+
+  let { data: profile } = await supabase
     .from("profiles")
-    .select("id, name, name_kana, part_id, role, status, joined_on")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
-    .single<Profile>();
-  if (!profile) return null;
-  return { supabase, user, profile };
+    .maybeSingle<Profile>();
+
+  if (!profile) {
+    // マイグレーション適用前に作られたユーザーなど。団員として自動作成する
+    const { error } = await supabase.rpc("ensure_my_profile");
+    if (error) console.error("ensure_my_profile failed:", error.message);
+    ({ data: profile } = await supabase
+      .from("profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("id", user.id)
+      .maybeSingle<Profile>());
+  }
+  return { supabase, user, profile: profile ?? null };
 });
 
+export async function getCurrentMember() {
+  const { supabase, user, profile } = await getCurrentSession();
+  if (!user || !profile) return null;
+  return { supabase, user, profile };
+}
+
 export async function requireMember() {
-  const member = await getCurrentMember();
-  if (!member) redirect("/login");
-  return member;
+  const { supabase, user, profile } = await getCurrentSession();
+  if (!user) redirect("/login");
+  // ログイン済みなのに団員情報が無い場合は、ログイン画面で原因を表示する(無言で戻さない)
+  if (!profile) redirect("/login?error=profile");
+  return { supabase, user, profile };
 }
 
 /** 指定した役割でなければ 404 */

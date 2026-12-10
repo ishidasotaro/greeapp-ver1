@@ -41,7 +41,7 @@ public/sw.js    プッシュ通知用 Service Worker
 ### 1. Supabase
 
 1. Supabase でプロジェクトを作成
-2. SQL エディタで `supabase/migrations/20261209000000_init.sql` → `supabase/seed.sql` の順に実行
+2. SQL エディタで `supabase/migrations/` の SQL をファイル名順にすべて実行し、最後に `supabase/seed.sql` を実行
    (Supabase CLI を使う場合は `supabase link` 後に `supabase db push`)
 3. **Authentication > Sign In / Providers** で「Allow new users to sign up」をオフにする(団員は招待制)
 4. **Authentication > URL Configuration** の Site URL に本番 URL、Redirect URLs に `<URL>/auth/confirm` を追加
@@ -85,6 +85,16 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<URL>/api/cron/notification
 | 管理者(admin) | すべて。予定の登録、団員の招待・編集など |
 
 役割・パート・在籍状況・入団日は管理者しか変更できない(本人の更新は DB のトリガーで拒否)。
+
+## うまくいかないとき
+
+- **ログインしてもログイン画面に戻る / 「団員情報が見つかりません」と出る**
+  Auth のユーザーに対応する `profiles` 行がありません。`supabase/migrations/` の SQL がすべて適用されているか確認してください。
+  `20261210000000_ensure_profile.sql` を適用すると、既存ユーザーの行が補われます。確認用 SQL:
+  ```sql
+  select u.email, p.id is not null as has_profile, p.role
+  from auth.users u left join public.profiles p on p.id = u.id;
+  ```
 
 ## RLS のテスト
 
